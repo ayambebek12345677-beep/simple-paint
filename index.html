@@ -1,0 +1,72 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Simple Paint</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Segoe UI',sans-serif;background:#2d3436;color:#fff;height:100vh;display:flex;flex-direction:column}
+.ob{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.92);z-index:1000;display:flex;justify-content:center;align-items:center}.ob.hide{display:none}
+.oc{background:#1a1a3e;border-radius:20px;padding:40px;max-width:500px;width:90%;text-align:center;margin:0 auto}
+.oc h2{color:#fd79a8;font-size:28px;margin-bottom:8px}.oc .sub{color:#888;font-size:14px}
+.stps{margin:25px 0;text-align:left;display:flex;flex-direction:column;gap:18px}
+.st{display:flex;gap:14px;align-items:flex-start}.st .n{width:32px;height:32px;border-radius:50%;background:#fd79a8;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px}
+.st h4{font-size:14px;margin-bottom:2px}.st p{font-size:12px;color:#888;line-height:1.5}
+.oc button{padding:14px 40px;border:none;border-radius:10px;background:#fd79a8;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+.oc .sk{color:#555;font-size:12px;cursor:pointer;margin-top:12px;display:inline-block}
+.app{display:none;flex:1;flex-direction:column}.app.show{display:flex}
+.toolbar{display:flex;align-items:center;gap:6px;padding:8px 12px;background:#1a1a3e;border-bottom:1px solid #333;flex-wrap:wrap}
+.toolbar button{padding:6px 10px;border:1px solid #444;border-radius:6px;background:#2d3436;color:#fff;cursor:pointer;font-size:12px}
+.toolbar button:hover{border-color:#fd79a8}
+.toolbar button.active{background:#fd79a8;color:#000;border-color:#fd79a8}
+.toolbar input[type=color]{width:30px;height:30px;border:2px solid #444;border-radius:6px;cursor:pointer;padding:1px;background:none}
+.toolbar input[type=range]{width:80px;accent-color:#fd79a8}
+.toolbar .sep{width:1px;height:24px;background:#444;margin:0 4px}
+canvas{flex:1;cursor:crosshair;background:#fff}
+</style></head><body>
+<div class="ob" id="ob"><div class="oc">
+<h2>Simple Paint</h2><p class="sub">Draw freely with brushes and shapes</p>
+<div class="stps">
+<div class="st"><div class="n">1</div><div><h4>Pick a Tool</h4><p>Choose Brush, Eraser, Line, Rectangle, Circle, or Fill Bucket from the toolbar.</p></div></div>
+<div class="st"><div class="n">2</div><div><h4>Choose Color & Size</h4><p>Click the color picker to change color. Drag the size slider to adjust brush thickness.</p></div></div>
+<div class="st"><div class="n">3</div><div><h4>Draw & Save</h4><p>Draw on the canvas. Click Save PNG to download your artwork. Click Undo to revert.</p></div></div>
+</div>
+<button onclick="start()">Start Painting</button>
+<div class="sk" onclick="start()">Skip</div>
+</div></div>
+<div class="app" id="app">
+<div class="toolbar">
+<button class="active" onclick="setTool('brush',this)">Brush</button><button onclick="setTool('eraser',this)">Eraser</button><button onclick="setTool('line',this)">Line</button><button onclick="setTool('rect',this)">Rect</button><button onclick="setTool('circle',this)">Circle</button><button onclick="setTool('fill',this)">Fill</button>
+<div class="sep"></div><input type="color" id="color" value="#fd79a8"><span style="font-size:11px;color:#888">Size:</span><input type="range" id="size" min="1" max="50" value="4">
+<div class="sep"></div><button onclick="undo()">Undo</button><button onclick="clearC()">Clear</button><button onclick="savePNG()">Save</button>
+</div>
+<canvas id="c"></canvas></div>
+<script>
+var c,ctx,tool='brush',drawing=false,startX,startY,history=[];
+function start(){document.getElementById('ob').classList.add('hide');document.getElementById('app').classList.add('show');localStorage.setItem('sp_seen','1');init()}
+if(localStorage.getItem('sp_seen')){document.getElementById('ob').classList.add('hide');document.getElementById('app').classList.add('show')}
+function init(){c=document.getElementById('c');ctx=c.getContext('2d');resize();window.addEventListener('resize',resize);
+c.addEventListener('mousedown',onDown);c.addEventListener('mousemove',onMove);c.addEventListener('mouseup',onUp);c.addEventListener('mouseleave',onUp)}
+function resize(){var rect=c.parentElement.getBoundingClientRect();c.width=rect.width;c.height=rect.height-44;ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height)}
+function setTool(t,btn){tool=t;document.querySelectorAll('.toolbar button').forEach(function(b){b.classList.remove('active')});btn.classList.add('active')}
+function getPos(e){var r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function saveState(){history.push(c.toDataURL());if(history.length>20)history.shift()}
+function undo(){if(!history.length)return;var img=new Image();img.onload=function(){ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(img,0,0)};img.src=history.pop()}
+function onDown(e){drawing=true;saveState();var p=getPos(e);startX=p.x;startY=p.y;
+if(tool==='brush'||tool==='eraser'){ctx.beginPath();ctx.moveTo(p.x,p.y)}
+if(tool==='fill'){floodFill(Math.floor(p.x),Math.floor(p.y))}}
+function onMove(e){if(!drawing)return;var p=getPos(e);
+if(tool==='brush'){ctx.lineTo(p.x,p.y);ctx.strokeStyle=document.getElementById('color').value;ctx.lineWidth=document.getElementById('size').value;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke()}
+else if(tool==='eraser'){ctx.lineTo(p.x,p.y);ctx.strokeStyle='#fff';ctx.lineWidth=document.getElementById('size').value*3;ctx.lineCap='round';ctx.stroke()}}
+function onUp(e){if(!drawing)return;drawing=false;var p=getPos(e);
+if(tool==='line'){ctx.beginPath();ctx.moveTo(startX,startY);ctx.lineTo(p.x,p.y);ctx.strokeStyle=document.getElementById('color').value;ctx.lineWidth=document.getElementById('size').value;ctx.lineCap='round';ctx.stroke()}
+else if(tool==='rect'){ctx.strokeStyle=document.getElementById('color').value;ctx.lineWidth=document.getElementById('size').value;ctx.strokeRect(startX,startY,p.x-startX,p.y-startY)}
+else if(tool==='circle'){ctx.beginPath();var r=Math.sqrt(Math.pow(p.x-startX,2)+Math.pow(p.y-startY,2));ctx.arc(startX,startY,r,0,Math.PI*2);ctx.strokeStyle=document.getElementById('color').value;ctx.lineWidth=document.getElementById('size').value;ctx.stroke()}}
+function floodFill(x,y){var imgData=ctx.getImageData(0,0,c.width,c.height);var d=imgData.data;var w=c.width,h=c.height;
+var target=[d[(y*w+x)*4],d[(y*w+x)*4+1],d[(y*w+x)*4+2]];
+var hex=document.getElementById('color').value;var fill=[parseInt(hex.substr(1,2),16),parseInt(hex.substr(3,2),16),parseInt(hex.substr(5,2),16)];
+if(target[0]===fill[0]&&target[1]===fill[1]&&target[2]===fill[2])return;
+var stack=[[x,y]];var visited={};
+while(stack.length){var p=stack.pop();var key=p[0]+','+p[1];if(visited[key])continue;if(p[0]<0||p[0]>=w||p[1]<0||p[1]>=h)continue;
+var idx=(p[1]*w+p[0])*4;if(Math.abs(d[idx]-target[0])>10||Math.abs(d[idx+1]-target[1])>10||Math.abs(d[idx+2]-target[2])>10)continue;
+visited[key]=true;d[idx]=fill[0];d[idx+1]=fill[1];d[idx+2]=fill[2];d[idx+3]=255;
+stack.push([p[0]+1,p[1]],[p[0]-1,p[1]],[p[0],p[1]+1],[p[0],p[1]-1])}
+ctx.putImageData(imgData,0,0)}
+function clearC(){saveState();ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height)}
+function savePNG(){var a=document.createElement('a');a.download='painting.png';a.href=c.toDataURL();a.click()}
+init();
+</script></body></html>
